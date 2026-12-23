@@ -1,0 +1,50 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Corgi Isles — Open World</title>
+<style>body{margin:0;background:#0b1020;color:#eee;font-family:system-ui;text-align:center}canvas{display:block;margin:auto;background:#7ec850;max-width:100vw;height:auto;touch-action:none}#hud{padding:8px;line-height:1.5}button{font-size:16px;margin:2px;padding:8px 14px}</style></head>
+<body><div id="hud"><b>Corgi Isles</b> — WASD/arrows or drag to move · E talk · Shift sprint<br><span id="s"></span></div>
+<canvas id="c" width="960" height="600"></canvas>
+<div><button id="talk">Talk (E)</button><button id="reset">Reset quest</button></div>
+<script>
+"use strict";
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=2400,H=1600;
+let keys={},px=1200,py=800,stars=0,visited=new Set(),talked=new Set(),msg='Explore the isles! Find 3 villages, talk to 3 villagers, collect 12 stars.',drag=null;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key.toLowerCase()==='e')talk()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+cv.addEventListener('pointerdown',e=>drag={x:e.offsetX,y:e.offsetY});
+cv.addEventListener('pointermove',e=>{if(drag)drag={x:e.offsetX,y:e.offsetY}});
+addEventListener('pointerup',()=>drag=null);
+const villages=[{x:350,y:300,n:'Pine Village',c:'#8d6e63'},{x:1950,y:350,n:'Harbor Town',c:'#6d8ea0'},{x:1200,y:1300,n:'Meadow Camp',c:'#a1887f'}];
+const npcs=[{x:390,y:340,n:'Pine Elder',t:'The pines whisper of 12 fallen stars.'},{x:1910,y:390,n:'Harbor Captain',t:'Sailors say the east shore hides a star.'},{x:1240,y:1340,n:'Meadow Bard',t:'Every village visited makes the isles sing.'}];
+let items=Array.from({length:12},(_,i)=>({x:150+(i*379)%2100,y:140+(i*263)%1320,got:0}));
+let trees=Array.from({length:260},(_,i)=>({x:(i*197)%W,y:(i*311)%H,r:9+(i%7)}));
+let rocks=Array.from({length:60},(_,i)=>({x:(i*431)%W,y:(i*173)%H}));
+function talk(){for(const n of npcs){if(Math.hypot(px-n.x,py-n.y)<70){talked.add(n.n);msg=n.n+': "'+n.t+'" ('+talked.size+'/3 talked)';return}}msg='No one nearby to talk to.'}
+document.getElementById('talk').onclick=talk;
+document.getElementById('reset').onclick=()=>{px=1200;py=800;stars=0;visited.clear();talked.clear();items.forEach(i=>i.got=0);msg='Quest reset. Explore!'};
+function loop(){
+ let sp=(keys.shift?5.2:3.1),dx=0,dy=0;
+ if(keys.w||keys.arrowup)dy-=sp;if(keys.s||keys.arrowdown)dy+=sp;if(keys.a||keys.arrowleft)dx-=sp;if(keys.d||keys.arrowright)dx+=sp;
+ if(drag){const vx=drag.x-480,vy=drag.y-300,m=Math.hypot(vx,vy);if(m>18){dx+=vx/m*sp;dy+=vy/m*sp}}
+ px=Math.max(20,Math.min(W-20,px+dx));py=Math.max(20,Math.min(H-20,py+dy));
+ const cx=Math.max(0,Math.min(W-960,px-480)),cy=Math.max(0,Math.min(H-600,py-300));
+ x.fillStyle='#7ec850';x.fillRect(0,0,960,600);
+ x.fillStyle='#4aa3df';x.fillRect(0,-cy,960,70);x.fillRect(0,H-70-cy,960,70);x.fillRect(-cx,0,70,600);x.fillRect(W-70-cx,0,70,600);
+ x.strokeStyle='rgba(255,255,255,.35)';for(let i=0;i<24;i++){x.beginPath();x.moveTo((i*173)%960,((i*97)%600));x.lineTo((i*173)%960+36,((i*97)%600));x.stroke()}
+ x.fillStyle='#9e9e9e';rocks.forEach(r=>{x.beginPath();x.arc(r.x-cx,r.y-cy,8,0,7);x.fill()});
+ x.fillStyle='#2e7d32';trees.forEach(t=>{if(t.x<cx-30||t.x>cx+990||t.y<cy-30||t.y>cy+630)return;x.beginPath();x.arc(t.x-cx,t.y-cy,t.r,0,7);x.fill()});
+ villages.forEach(v=>{const vx=v.x-cx,vy=v.y-cy;x.fillStyle=v.c;x.fillRect(vx-42,vy-28,84,56);x.fillStyle='#c62828';x.beginPath();x.moveTo(vx-50,vy-28);x.lineTo(vx,vy-68);x.lineTo(vx+50,vy-28);x.fill();x.fillStyle='#fff';x.font='bold 15px system-ui';x.fillText(v.n,vx-42,vy+48);
+  if(Math.hypot(px-v.x,py-v.y)<90&&!visited.has(v.n)){visited.add(v.n);msg='Visited '+v.n+' ('+visited.size+'/3 villages)'}});
+ npcs.forEach(n=>{const nx=n.x-cx,ny=n.y-cy;x.fillStyle='#ffcc80';x.beginPath();x.arc(nx,ny,13,0,7);x.fill();x.fillStyle='#000';x.font='12px system-ui';x.fillText(n.n,nx-30,ny-20);if(Math.hypot(px-n.x,py-n.y)<70){x.fillStyle='#fff';x.fillText('Press E to talk',nx-36,ny+30)}});
+ items.forEach(it=>{if(it.got)return;const ix=it.x-cx,iy=it.y-cy;if(ix<-20||ix>980||iy<-20||iy>620)return;x.fillStyle='#ffd54f';x.beginPath();for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,r=k%2?5:12;x[k?'lineTo':'moveTo'](ix+Math.cos(a)*r,iy+Math.sin(a)*r)}x.closePath();x.fill();
+  if(Math.hypot(px-it.x,py-it.y)<28){it.got=1;stars++;msg='Collected star '+stars+'/12'}});
+ const sx=px-cx,sy=py-cy;x.fillStyle='#fff';x.beginPath();x.ellipse(sx,sy,22,14,0,0,7);x.fill();x.fillStyle='#b07d4f';x.beginPath();x.arc(sx+16,sy-8,11,0,7);x.fill();x.beginPath();x.moveTo(sx+8,sy-16);x.lineTo(sx+12,sy-28);x.lineTo(sx+18,sy-16);x.fill();x.fillStyle='#000';x.fillText('MJ',sx-8,sy+4);
+ // minimap
+ x.fillStyle='rgba(0,0,0,.45)';x.fillRect(786,10,164,110);x.fillStyle='#7ec850';x.fillRect(790,14,156,102);
+ villages.forEach(v=>{x.fillStyle='#c62828';x.fillRect(790+v.x/W*156-3,14+v.y/H*102-3,6,6)});
+ items.forEach(it=>{if(!it.got){x.fillStyle='#ffd54f';x.fillRect(790+it.x/W*156-2,14+it.y/H*102-2,4,4)}});
+ x.fillStyle='#fff';x.beginPath();x.arc(790+px/W*156,14+py/H*102,4,0,7);x.fill();
+ if(stars>=12&&visited.size>=3&&talked.size>=3)msg='QUEST COMPLETE — Corgi Isles fully explored!';
+ document.getElementById('s').textContent=msg+' | Stars '+stars+'/12 · Villages '+visited.size+'/3 · Talked '+talked.size+'/3';
+ requestAnimationFrame(loop)}
+loop();
+</script></body></html>
